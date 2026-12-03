@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import '../styles/HeroBanner.css';
 
 interface HeroBannerProps {
     characterImageSrc?: string;
@@ -52,27 +53,6 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
 
     return (
         <>
-            <header className="site-header">
-                <a href="#top" className="brand-mark">
-                    <span className="brand-dot" aria-hidden="true" />
-                    <span>ImJustB1ll</span>
-                </a>
-
-                <nav aria-label="Primary Navigation">
-                    <ul className="nav-links">
-                        <li>
-                            <a href="#about">About</a>
-                        </li>
-                        <li>
-                            <a href="#works">Works</a>
-                        </li>
-                        <li>
-                            <a href="#contact">Contact</a>
-                        </li>
-                    </ul>
-                </nav>
-            </header>
-
             <section
                 id="top"
                 ref={heroRef}
