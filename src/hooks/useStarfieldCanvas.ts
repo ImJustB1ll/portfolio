@@ -7,7 +7,6 @@ import {
     AUTO_WAVE_INITIAL_MIN_MS,
     AUTO_WAVE_MAX_MS,
     AUTO_WAVE_MIN_MS,
-    BACKGROUND_PAN,
     CAMERA_EASE,
     MAX_PAN_X,
     MAX_PAN_Y,
@@ -27,7 +26,6 @@ import {
     type TrailPoint,
 } from '../canvas/starfieldTypes';
 import {
-    bakeNebulaBackground,
     computePortraitRect,
     drawCursorSparkles,
     drawEmittingStars,
@@ -58,10 +56,6 @@ export function useStarfieldCanvas(
         let height = 0;
         let dpr = 1;
 
-        let bgCanvas: HTMLCanvasElement | null = null;
-        let bgPadX = 0;
-        let bgPadY = 0;
-
         let cursorGlow: CanvasGradient | null = null;
 
         let halftoneImage: HTMLImageElement | null = null;
@@ -85,6 +79,24 @@ export function useStarfieldCanvas(
 
         const camera: CameraState = { x: 0, y: 0, targetX: 0, targetY: 0 };
         let nextAutoRevealAt = 0;
+        let lastCamX = Number.NaN;
+        let lastCamY = Number.NaN;
+
+        const syncCameraCssVars = () => {
+            const cx = Math.round(camera.x * 100) / 100;
+            const cy = Math.round(camera.y * 100) / 100;
+            if (cx === lastCamX && cy === lastCamY) return;
+            lastCamX = cx;
+            lastCamY = cy;
+            hero.style.setProperty('--cam-x', `${cx}px`);
+            hero.style.setProperty('--cam-y', `${cy}px`);
+        };
+
+        const syncPortraitCssVars = () => {
+            if (!portraitRect) return;
+            hero.style.setProperty('--portrait-y', `${Math.round(portraitRect.y * 100) / 100}px`);
+            hero.style.setProperty('--portrait-h', `${Math.round(portraitRect.h * 100) / 100}px`);
+        };
 
         const motionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
         let prefersReducedMotion = motionMql.matches;
@@ -223,6 +235,7 @@ export function useStarfieldCanvas(
             if (animating) {
                 camera.x += (camera.targetX - camera.x) * CAMERA_EASE;
                 camera.y += (camera.targetY - camera.y) * CAMERA_EASE;
+                syncCameraCssVars();
 
                 const targetStrength = pointer.active ? 1 : 0;
                 pointer.strength += (targetStrength - pointer.strength) * 0.18;
@@ -261,17 +274,7 @@ export function useStarfieldCanvas(
             }
 
             // ── 1. Base 2D ──
-            if (bgCanvas) {
-                ctx.drawImage(
-                    bgCanvas,
-                    camera.x * BACKGROUND_PAN - bgPadX,
-                    camera.y * BACKGROUND_PAN - bgPadY
-                );
-            } else {
-                ctx.fillStyle = rgba(tokens.bgMidnight, 1);
-                ctx.fillRect(0, 0, width, height);
-            }
-
+            ctx.clearRect(0, 0, width, height);
             drawEmittingStars(ctx, stars, camera, tokens);
 
             if (portraitRect && halftoneImage) {
@@ -361,12 +364,8 @@ export function useStarfieldCanvas(
             rebuildCursorGradients();
 
             if (sizeChanged) {
-                const baked = bakeNebulaBackground(bgCanvas, width, height, dpr, tokens);
-                bgCanvas = baked.canvas;
-                bgPadX = baked.padX;
-                bgPadY = baked.padY;
-
                 portraitRect = computePortraitRect(width, height, halftoneImage, colorImage);
+                syncPortraitCssVars();
 
                 const densityCount = Math.min(
                     180,
@@ -484,6 +483,11 @@ export function useStarfieldCanvas(
                 cursorStars.length = 0;
                 pointerTrail.length = 0;
                 pointer.strength = 0;
+                camera.x = 0;
+                camera.y = 0;
+                camera.targetX = 0;
+                camera.targetY = 0;
+                syncCameraCssVars();
             } else {
                 nextAutoRevealAt = 0;
             }
@@ -503,6 +507,10 @@ export function useStarfieldCanvas(
             hero.removeEventListener('pointerleave', handlePointerEnd);
             hero.removeEventListener('pointercancel', handlePointerEnd);
             hero.removeEventListener('pointerup', handlePointerEnd);
+            hero.style.removeProperty('--cam-x');
+            hero.style.removeProperty('--cam-y');
+            hero.style.removeProperty('--portrait-y');
+            hero.style.removeProperty('--portrait-h');
             glRenderer.dispose();
         };
     }, [containerRef, canvasRef, imageSrc, halftoneSrc]);

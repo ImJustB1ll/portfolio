@@ -3,7 +3,6 @@ import {
     BACKGROUND_PAN,
     MAX_PAN_X,
     MAX_PAN_Y,
-    PORTRAIT_DEPTH,
     SPAWN_BLEED,
     SPRITE_SIZE,
     SPRITE_STAR_RADIUS,
@@ -154,21 +153,27 @@ export function computePortraitRect(
     halftoneImage: HTMLImageElement | null,
     colorImage: HTMLImageElement | null
 ): PortraitRect | null {
-    const ref = halftoneImage || colorImage;
-    if (!ref || !ref.naturalWidth || !ref.naturalHeight) return null;
+    const img = halftoneImage ?? colorImage;
+    if (!img || !img.naturalWidth || !img.naturalHeight) return null;
 
-    const refW = ref.naturalWidth;
-    const refH = ref.naturalHeight;
-    const maxW = Math.min(width * 0.98, 865);
-    const maxH = height * 0.95;
-    const scale = Math.min(maxW / refW, maxH / refH);
+    const aspect = img.naturalWidth / img.naturalHeight;
+    const maxW = width * 0.9;
+    const maxH = height * 0.92;
 
-    const drawW = Math.max(1, Math.round(refW * scale));
-    const drawH = Math.max(1, Math.round(refH * scale));
-    const drawX = Math.round((width - drawW) / 2);
-    const drawY = Math.round(height - drawH + Math.ceil(MAX_PAN_Y * PORTRAIT_DEPTH));
+    let h = maxH;
+    let w = h * aspect;
 
-    return { x: drawX, y: drawY, w: drawW, h: drawH };
+    if (w > maxW) {
+        w = maxW;
+        h = w / aspect;
+    }
+
+    return {
+        x: (width - w) * 0.5,
+        y: height - h,
+        w,
+        h,
+    };
 }
 
 export function drawEmittingStars(

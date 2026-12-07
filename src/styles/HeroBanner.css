@@ -5,15 +5,111 @@
     min-height: 100dvh;
     overflow: hidden;
     background-color: var(--bg-midnight);
+    background-image:
+        radial-gradient(circle at 28% 34%, rgba(59, 29, 122, 0.32) 0%, transparent 58%),
+        radial-gradient(circle at 74% 62%, rgba(124, 58, 237, 0.14) 0%, transparent 50%),
+        linear-gradient(to bottom, var(--bg-midnight) 0%, var(--bg-midnight) 65%, var(--bg-navy-elevated) 100%);
     border-bottom: 1px solid var(--border-lilac);
 }
 
 .hero-space-canvas {
     position: absolute;
     inset: 0;
-    z-index: 0;
+    z-index: 2;
     display: block;
     width: 100%;
     height: 100%;
     pointer-events: none;
+}
+
+.hero-text-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    user-select: none;
+}
+
+.back-layer {
+    z-index: 1;
+}
+
+.front-layer {
+    z-index: 3;
+}
+
+.hero-title {
+    position: absolute;
+    left: 0;
+    right: 0;
+    margin: 0;
+    text-align: center;
+    font-size: clamp(2.4rem, min(10vw, calc(var(--portrait-h, 92vh) * 0.145)), 8rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    will-change: transform;
+}
+
+.imjustbill-pos {
+    top: calc(var(--portrait-y, 5vh) + var(--portrait-h, 88vh) * 0.03);
+    transform: translate3d(calc(var(--cam-x, 0px) * 1.25), calc(var(--cam-y, 0px) * 1.25), 0);
+}
+
+.portfolio-pos {
+    top: calc(var(--portrait-y, 5vh) + var(--portrait-h, 88vh) * 0.77);
+    transform: translate3d(calc(var(--cam-x, 0px) * 1.35), calc(var(--cam-y, 0px) * 1.35), 0);
+}
+
+.text-solid {
+    color: rgba(235, 229, 255, 0.95);
+    text-shadow: 0 4px 15px rgba(7, 9, 19, 0.9);
+}
+
+.text-outline {
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    -webkit-text-stroke: clamp(1px, 0.15vw, 2.5px) rgba(235, 229, 255, 0.83);
+    paint-order: stroke fill;
+    filter: drop-shadow(0 4px 10px rgba(7, 9, 19, 0.8));
+}
+
+.hero-title-group {
+    margin: 0;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+@media (max-width: 768px) {
+    .imjustbill-pos {
+        top: 25vh;
+    }
+
+    .portfolio-pos {
+        top: 32vh;
+    }
+
+    .hero-title {
+        font-size: clamp(2.2rem, 11vw, 4rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .imjustbill-pos,
+    .portfolio-pos {
+        transform: none;
+        will-change: auto;
+    }
 }

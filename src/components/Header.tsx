@@ -10,6 +10,7 @@ interface HeaderProps {
     brandLabel?: string;
     brandHref?: string;
     navItems?: NavItem[];
+    heroId?: string;
 }
 
 const DEFAULT_NAV_ITEMS: NavItem[] = [
@@ -19,14 +20,37 @@ const DEFAULT_NAV_ITEMS: NavItem[] = [
 ];
 
 export const Header: React.FC<HeaderProps> = ({
-    brandLabel = 'ImJustB1ll',
+    brandLabel = 'ImJustBill',
     brandHref = '/',
     navItems = DEFAULT_NAV_ITEMS,
+    heroId = 'top',
 }) => {
     const [isScrolled, setIsScrolled] = useState(false);
-    const [activeHref, setActiveHref] = useState<string>('');
+    const [isPastHero, setIsPastHero] = useState(false);
+    const [activeHref] = useState<string>('');
     const [isMobileOpen, setIsMobileOpen] = useState(false);
     const toggleBtnRef = useRef<HTMLButtonElement>(null);
+
+    useEffect(() => {
+        const heroEl = document.getElementById(heroId);
+
+        // If this page has no hero section, keep the navbar visible immediately
+        if (!heroEl) {
+            setIsPastHero(true);
+            return;
+        }
+
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                setIsPastHero(!entry.isIntersecting);
+            },
+            // Triggers once 85% of the hero has scrolled past the top of the viewport
+            { rootMargin: '-15% 0px 0px 0px', threshold: 0 }
+        );
+
+        observer.observe(heroEl);
+        return () => observer.disconnect();
+    }, [heroId]);
 
     useEffect(() => {
         const handleScroll = () => {
@@ -37,32 +61,6 @@ export const Header: React.FC<HeaderProps> = ({
         window.addEventListener('scroll', handleScroll, { passive: true });
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
-
-    useEffect(() => {
-        const sectionIds = navItems
-            .map((item) => item.href)
-            .filter((href) => href.startsWith('#'))
-            .map((href) => href.slice(1));
-
-        const targets = sectionIds
-            .map((id) => document.getElementById(id))
-            .filter((el): el is HTMLElement => el !== null);
-
-        if (targets.length === 0) return;
-
-        const observer = new IntersectionObserver(
-            (entries) => {
-                const visible = entries.find((entry) => entry.isIntersecting);
-                if (visible?.target.id) {
-                    setActiveHref(`#${visible.target.id}`);
-                }
-            },
-            { rootMargin: '-35% 0px -55% 0px', threshold: 0 }
-        );
-
-        targets.forEach((el) => observer.observe(el));
-        return () => observer.disconnect();
-    }, [navItems]);
 
     useEffect(() => {
         if (!isMobileOpen) return;
@@ -87,10 +85,12 @@ export const Header: React.FC<HeaderProps> = ({
         setIsMobileOpen(false);
     };
 
+    const isHeaderVisible = isPastHero || isMobileOpen;
+
     return (
         <header
-            className={`site-header${isScrolled ? ' is-scrolled' : ''}${isMobileOpen ? ' is-menu-open' : ''
-                }`}
+            className={`site-header${isHeaderVisible ? ' is-visible' : ''}${isScrolled ? ' is-scrolled' : ''
+                }${isMobileOpen ? ' is-menu-open' : ''}`}
         >
             <a
                 href={brandHref}
