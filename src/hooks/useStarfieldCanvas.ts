@@ -1,187 +1,45 @@
 import { useEffect, type RefObject } from 'react';
-import { parseHexOrRgb, rgba, type Rgb } from '../utils/cssColors';
-
-interface SpaceTokens {
-    bgMidnight: Rgb;
-    bgNavyElevated: Rgb;
-    purpleDeep: Rgb;
-    purpleElectric: Rgb;
-    lilacBright: Rgb;
-    lilacSoft: Rgb;
-    lilacMuted: Rgb;
-    goldPrimary: Rgb;
-    goldHover: Rgb;
-}
-
-type BackgroundTone = 'lilacBright' | 'lilacSoft' | 'lilacMuted' | 'goldPrimary';
-type CursorTone = 'goldPrimary' | 'goldHover' | 'lilacBright';
-
-interface EmittingStar {
-    x: number;
-    y: number;
-    depth: number;
-    radius: number;
-    peakAlpha: number;
-    age: number;
-    lifespan: number;
-    twinklePhase: number;
-    twinkleSpeed: number;
-    vx: number;
-    vy: number;
-    isFourPoint: boolean;
-    tone: BackgroundTone;
-}
-
-interface SpaceRipple {
-    x: number;
-    y: number;
-    radius: number;
-    maxRadius: number;
-    alpha: number;
-    speed: number;
-    lineWidth: number;
-    isGold: boolean;
-}
-
-interface CursorStar {
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    size: number;
-    rotation: number;
-    rotationSpeed: number;
-    alpha: number;
-    decay: number;
-    tone: CursorTone;
-}
-
-const TOKEN_FALLBACKS: SpaceTokens = {
-    bgMidnight: { r: 7, g: 9, b: 19 },         // --bg-midnight: #070913
-    bgNavyElevated: { r: 13, g: 19, b: 43 },   // --bg-navy-elevated: #0d132b
-    purpleDeep: { r: 59, g: 29, b: 122 },      // --purple-deep: #3b1d7a
-    purpleElectric: { r: 124, g: 58, b: 237 }, // --purple-electric: #7c3aed
-    lilacBright: { r: 235, g: 229, b: 255 },   // --lilac-bright: #ebe5ff
-    lilacSoft: { r: 220, g: 211, b: 255 },     // --lilac-soft: #dcd3ff
-    lilacMuted: { r: 155, g: 140, b: 224 },    // --lilac-muted: #9b8ce0
-    goldPrimary: { r: 245, g: 196, b: 81 },    // --gold-primary: #f5c451
-    goldHover: { r: 255, g: 217, b: 120 },     // --gold-hover: #ffd978
-};
-
-// Camera pan tuning constants
-const MAX_PAN_X = 28;      // Max horizontal pixel shift foreground stars
-const MAX_PAN_Y = 18;      // Max vertical pixel shift foreground stars
-const CAMERA_EASE = 0.032; // Lower = slower, heavier camera glide
-const SPAWN_BLEED = 40;    // Extra off-screen margin so panning never clips edges
-
-// Pre-rendered star sprites
-const SPRITE_SIZE = 128;
-const SPRITE_STAR_RADIUS = 24;
-const spriteCache = new Map<string, HTMLCanvasElement>();
-
-function traceConcaveStar(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    radius: number
-): void {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - radius);
-    ctx.quadraticCurveTo(cx, cy, cx + radius, cy);
-    ctx.quadraticCurveTo(cx, cy, cx, cy + radius);
-    ctx.quadraticCurveTo(cx, cy, cx - radius, cy);
-    ctx.quadraticCurveTo(cx, cy, cx, cy - radius);
-    ctx.closePath();
-}
-
-function getStarSprite(
-    color: Rgb,
-    isFourPoint: boolean,
-    hasHalo: boolean
-): HTMLCanvasElement {
-    const key = `${color.r},${color.g},${color.b},${isFourPoint ? 1 : 0},${hasHalo ? 1 : 0}`;
-    const cached = spriteCache.get(key);
-    if (cached) return cached;
-
-    const sprite = document.createElement('canvas');
-    sprite.width = sprite.height = SPRITE_SIZE;
-    const sctx = sprite.getContext('2d')!;
-    const center = SPRITE_SIZE / 2;
-
-    if (hasHalo) {
-        const halo = sctx.createRadialGradient(
-            center, center, 0,
-            center, center, SPRITE_STAR_RADIUS * 2.4
-        );
-        halo.addColorStop(0, rgba(color, 0.35));
-        halo.addColorStop(1, rgba(color, 0));
-        sctx.fillStyle = halo;
-        sctx.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
-    }
-
-    if (isFourPoint) {
-        traceConcaveStar(sctx, center, center, SPRITE_STAR_RADIUS);
-        sctx.fillStyle = rgba(color, 1);
-        sctx.fill();
-    } else {
-        sctx.beginPath();
-        sctx.arc(center, center, SPRITE_STAR_RADIUS, 0, Math.PI * 2);
-        sctx.fillStyle = rgba(color, 1);
-        sctx.fill();
-    }
-
-    spriteCache.set(key, sprite);
-    return sprite;
-}
-
-function spawnEmittingStar(
-    width: number,
-    height: number,
-    preWarm = false
-): EmittingStar {
-    const roll = Math.random();
-    const isFourPoint = roll > 0.78;
-
-    const depth = isFourPoint
-        ? 0.65 + Math.random() * 0.35
-        : 0.22 + Math.random() * 0.63;
-
-    let tone: BackgroundTone = 'lilacSoft';
-    if (roll > 0.88) {
-        tone = 'goldPrimary';
-    } else if (roll > 0.62) {
-        tone = 'lilacBright';
-    } else if (depth < 0.45) {
-        tone = 'lilacMuted';
-    }
-
-    const lifespan = 260 + Math.random() * 440;
-
-    return {
-        x: -SPAWN_BLEED + Math.random() * (width + SPAWN_BLEED * 2),
-        y: -SPAWN_BLEED + Math.random() * (height + SPAWN_BLEED * 2),
-        depth,
-        radius: isFourPoint
-            ? (3.2 + Math.random() * 3.8) * (0.75 + depth * 0.35)
-            : 0.55 + depth * 1.35,
-        peakAlpha:
-            tone === 'lilacMuted'
-                ? 0.32 + Math.random() * 0.28
-                : 0.5 + depth * 0.45,
-        age: preWarm ? Math.random() * lifespan : 0,
-        lifespan,
-        twinklePhase: Math.random() * Math.PI * 2,
-        twinkleSpeed: 0.018 + Math.random() * 0.028,
-        vx: (Math.random() - 0.5) * 0.05 * depth,
-        vy: (-0.015 - Math.random() * 0.04) * depth,
-        isFourPoint,
-        tone,
-    };
-}
+import { rgba } from '../utils/cssColors';
+import {
+    AUTO_REVEAL_RADIUS,
+    AUTO_REVEAL_SPARKLE_EVERY,
+    AUTO_WAVE_INITIAL_MAX_MS,
+    AUTO_WAVE_INITIAL_MIN_MS,
+    AUTO_WAVE_MAX_MS,
+    AUTO_WAVE_MIN_MS,
+    BACKGROUND_PAN,
+    CAMERA_EASE,
+    MAX_PAN_X,
+    MAX_PAN_Y,
+    MAX_REVEALS,
+    MAX_TRAIL,
+    PORTRAIT_DEPTH,
+    SPAWN_BLEED,
+    TRAIL_LIFETIME_MS,
+    TRAIL_MIN_MOVE,
+    readSpaceTokens,
+    type AutoReveal,
+    type CameraState,
+    type CursorStar,
+    type EmittingStar,
+    type PointerState,
+    type PortraitRect,
+    type TrailPoint,
+} from '../canvas/starfieldTypes';
+import {
+    bakeNebulaBackground,
+    computePortraitRect,
+    drawCursorSparkles,
+    drawEmittingStars,
+    spawnEmittingStar,
+} from '../canvas/starSprites';
+import { PortraitRevealGL } from '../canvas/portraitRevealGl';
 
 export function useStarfieldCanvas(
     containerRef: RefObject<HTMLElement | null>,
-    canvasRef: RefObject<HTMLCanvasElement | null>
+    canvasRef: RefObject<HTMLCanvasElement | null>,
+    imageSrc?: string,
+    halftoneSrc?: string
 ): void {
     useEffect(() => {
         const hero = containerRef.current;
@@ -190,40 +48,43 @@ export function useStarfieldCanvas(
 
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'low';
 
-        const readTokens = (): SpaceTokens => {
-            const styles = getComputedStyle(hero);
-            return {
-                bgMidnight: parseHexOrRgb(styles.getPropertyValue('--bg-midnight'), TOKEN_FALLBACKS.bgMidnight),
-                bgNavyElevated: parseHexOrRgb(styles.getPropertyValue('--bg-navy-elevated'), TOKEN_FALLBACKS.bgNavyElevated),
-                purpleDeep: parseHexOrRgb(styles.getPropertyValue('--purple-deep'), TOKEN_FALLBACKS.purpleDeep),
-                purpleElectric: parseHexOrRgb(styles.getPropertyValue('--purple-electric'), TOKEN_FALLBACKS.purpleElectric),
-                lilacBright: parseHexOrRgb(styles.getPropertyValue('--lilac-bright'), TOKEN_FALLBACKS.lilacBright),
-                lilacSoft: parseHexOrRgb(styles.getPropertyValue('--lilac-soft'), TOKEN_FALLBACKS.lilacSoft),
-                lilacMuted: parseHexOrRgb(styles.getPropertyValue('--lilac-muted'), TOKEN_FALLBACKS.lilacMuted),
-                goldPrimary: parseHexOrRgb(styles.getPropertyValue('--gold-primary'), TOKEN_FALLBACKS.goldPrimary),
-                goldHover: parseHexOrRgb(styles.getPropertyValue('--gold-hover'), TOKEN_FALLBACKS.goldHover),
-            };
-        };
+        const glRenderer = new PortraitRevealGL();
 
-        let tokens = readTokens();
+        let tokens = readSpaceTokens(hero);
         let width = 0;
         let height = 0;
-        let skyGradient: CanvasGradient | null = null;
+        let dpr = 1;
+
+        let bgCanvas: HTMLCanvasElement | null = null;
+        let bgPadX = 0;
+        let bgPadY = 0;
+
+        let cursorGlow: CanvasGradient | null = null;
+
+        let halftoneImage: HTMLImageElement | null = null;
+        let colorImage: HTMLImageElement | null = null;
+        let portraitRect: PortraitRect | null = null;
 
         let stars: EmittingStar[] = [];
-        const ripples: SpaceRipple[] = [];
+        const autoReveals: AutoReveal[] = [];
         const cursorStars: CursorStar[] = [];
 
-        const pointer = {
+        const pointer: PointerState = {
             x: -9999,
             y: -9999,
-            lastSpawnX: -9999,
-            lastSpawnY: -9999,
             active: false,
+            strength: 0,
         };
 
-        const camera = { x: 0, y: 0, targetX: 0, targetY: 0 };
+        const pointerTrail: TrailPoint[] = [];
+        let lastTrailX = -9999;
+        let lastTrailY = -9999;
+
+        const camera: CameraState = { x: 0, y: 0, targetX: 0, targetY: 0 };
+        let nextAutoRevealAt = 0;
 
         const motionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
         let prefersReducedMotion = motionMql.matches;
@@ -231,180 +92,239 @@ export function useStarfieldCanvas(
         let isTabVisible = !document.hidden;
         let rafId = 0;
 
-        const shouldAnimate = () =>
-            isVisible && isTabVisible && !prefersReducedMotion;
+        const shouldAnimate = () => isVisible && isTabVisible && !prefersReducedMotion;
 
+        const rebuildCursorGradients = () => {
+            cursorGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, 145);
+            cursorGlow.addColorStop(0, rgba(tokens.purpleElectric, 0.16));
+            cursorGlow.addColorStop(0.5, rgba(tokens.goldPrimary, 0.05));
+            cursorGlow.addColorStop(1, rgba(tokens.bgMidnight, 0));
+        };
+
+        const fillGradientBounded = (
+            target: CanvasRenderingContext2D,
+            grad: CanvasGradient,
+            x: number,
+            y: number,
+            radius: number
+        ) => {
+            target.save();
+            target.translate(x, y);
+            target.fillStyle = grad;
+            target.fillRect(-radius, -radius, radius * 2, radius * 2);
+            target.restore();
+        };
+
+        // ── Sparkles ──
+        const spawnCursorStars = (x: number, y: number, count: number) => {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 4 + Math.random() * 12;
+                const drift = 0.22 + Math.random() * 0.55;
+                const toneRoll = Math.random();
+
+                cursorStars.push({
+                    x: x + Math.cos(angle) * dist,
+                    y: y + Math.sin(angle) * dist,
+                    vx: Math.cos(angle) * drift,
+                    vy: Math.sin(angle) * drift - 0.1,
+                    size: 3.0 + Math.random() * 4.2,
+                    rotation: (Math.random() - 0.5) * 0.5,
+                    rotationSpeed: (Math.random() - 0.5) * 0.025,
+                    alpha: 0.92,
+                    decay: 0.014 + Math.random() * 0.011,
+                    tone: toneRoll > 0.55 ? 'goldPrimary' : toneRoll > 0.25 ? 'goldHover' : 'lilacBright',
+                });
+            }
+            if (cursorStars.length > 140) cursorStars.splice(0, cursorStars.length - 140);
+        };
+
+        // ── Auto reveals ──
+        const spawnAutoReveal = () => {
+            const ax = width * 0.15 + Math.random() * width * 0.7;
+            const ay = height * 0.15 + Math.random() * height * 0.7;
+            const bx = width * 0.15 + Math.random() * width * 0.7;
+            const by = height * 0.15 + Math.random() * height * 0.7;
+
+            const dist = Math.hypot(bx - ax, by - ay);
+            if (dist < 40) return;
+
+            const speed = 2.2 + Math.random() * 1.6;
+            const lifespan = Math.max(60, Math.min(170, dist / speed));
+            const vx = (bx - ax) / lifespan;
+            const vy = (by - ay) / lifespan;
+
+            autoReveals.push({
+                x: ax,
+                y: ay,
+                vx,
+                vy,
+                age: 0,
+                lifespan,
+                radius: AUTO_REVEAL_RADIUS * (0.85 + Math.random() * 0.35),
+                strength: 0,
+                sparkleCounter: 0,
+            });
+
+            if (autoReveals.length > MAX_REVEALS - 1) {
+                autoReveals.splice(0, autoReveals.length - (MAX_REVEALS - 1));
+            }
+        };
+
+        const triggerAutoReveal = () => {
+            const r = Math.random();
+            const count = r < 0.2 ? 3 : r < 0.5 ? 2 : 1;
+            for (let i = 0; i < count; i++) spawnAutoReveal();
+        };
+
+        const updateAutoReveals = () => {
+            for (let i = autoReveals.length - 1; i >= 0; i--) {
+                const r = autoReveals[i];
+                r.age++;
+                r.x += r.vx;
+                r.y += r.vy;
+
+                const t = r.age / r.lifespan;
+                const fadeIn = Math.min(1, t / 0.12);
+                const fadeOut = Math.min(1, (1 - t) / 0.25);
+                r.strength = Math.min(fadeIn, fadeOut) * 0.85;
+
+                r.sparkleCounter++;
+                if (r.sparkleCounter >= AUTO_REVEAL_SPARKLE_EVERY) {
+                    r.sparkleCounter = 0;
+                    spawnCursorStars(r.x, r.y, 1);
+                }
+
+                if (r.age >= r.lifespan) autoReveals.splice(i, 1);
+            }
+        };
+
+        // ── Pointer trail management ──
+        const pushTrailPoint = (x: number, y: number) => {
+            const now = performance.now();
+            pointerTrail.push({ x, y, spawnTime: now });
+            lastTrailX = x;
+            lastTrailY = y;
+            while (pointerTrail.length > MAX_TRAIL) pointerTrail.shift();
+        };
+
+        const cullTrail = (now: number) => {
+            const cutoff = now - TRAIL_LIFETIME_MS;
+            while (pointerTrail.length > 0 && pointerTrail[0].spawnTime < cutoff) {
+                pointerTrail.shift();
+            }
+        };
+
+        // ── Frame ──
         const renderFrame = () => {
             const animating = shouldAnimate();
+            const now = performance.now();
 
             if (animating) {
                 camera.x += (camera.targetX - camera.x) * CAMERA_EASE;
                 camera.y += (camera.targetY - camera.y) * CAMERA_EASE;
-            }
 
-            if (!skyGradient) {
-                skyGradient = ctx.createLinearGradient(0, 0, 0, height);
-                skyGradient.addColorStop(0, rgba(tokens.bgMidnight, 1));
-                skyGradient.addColorStop(0.65, rgba(tokens.bgMidnight, 1));
-                skyGradient.addColorStop(1, rgba(tokens.bgNavyElevated, 1));
-            }
-            ctx.fillStyle = skyGradient;
-            ctx.fillRect(0, 0, width, height);
+                const targetStrength = pointer.active ? 1 : 0;
+                pointer.strength += (targetStrength - pointer.strength) * 0.18;
+                if (pointer.strength < 0.005) pointer.strength = 0;
 
-            const nebula1X = width * 0.28 + camera.x * 0.28;
-            const nebula1Y = height * 0.34 + camera.y * 0.28;
-            const primaryNebula = ctx.createRadialGradient(
-                nebula1X, nebula1Y, width * 0.02,
-                nebula1X, nebula1Y, Math.max(width, height) * 0.58
-            );
-            primaryNebula.addColorStop(0, rgba(tokens.purpleDeep, 0.32));
-            primaryNebula.addColorStop(0.55, rgba(tokens.purpleDeep, 0.1));
-            primaryNebula.addColorStop(1, rgba(tokens.bgMidnight, 0));
-            ctx.fillStyle = primaryNebula;
-            ctx.fillRect(0, 0, width, height);
+                cullTrail(now);
 
-            const nebula2X = width * 0.74 + camera.x * 0.42;
-            const nebula2Y = height * 0.62 + camera.y * 0.42;
-            const secondaryNebula = ctx.createRadialGradient(
-                nebula2X, nebula2Y, width * 0.02,
-                nebula2X, nebula2Y, Math.max(width, height) * 0.5
-            );
-            secondaryNebula.addColorStop(0, rgba(tokens.purpleElectric, 0.14));
-            secondaryNebula.addColorStop(0.6, rgba(tokens.purpleDeep, 0.08));
-            secondaryNebula.addColorStop(1, rgba(tokens.bgMidnight, 0));
-            ctx.fillStyle = secondaryNebula;
-            ctx.fillRect(0, 0, width, height);
+                if (nextAutoRevealAt === 0) {
+                    nextAutoRevealAt = now + AUTO_WAVE_INITIAL_MIN_MS +
+                        Math.random() * (AUTO_WAVE_INITIAL_MAX_MS - AUTO_WAVE_INITIAL_MIN_MS);
+                } else if (now >= nextAutoRevealAt) {
+                    triggerAutoReveal();
+                    nextAutoRevealAt = now + AUTO_WAVE_MIN_MS +
+                        Math.random() * (AUTO_WAVE_MAX_MS - AUTO_WAVE_MIN_MS);
+                }
 
-            if (pointer.active && animating) {
-                const cursorGlow = ctx.createRadialGradient(
-                    pointer.x, pointer.y, 0,
-                    pointer.x, pointer.y, 130
-                );
-                cursorGlow.addColorStop(0, rgba(tokens.purpleElectric, 0.14));
-                cursorGlow.addColorStop(0.5, rgba(tokens.goldPrimary, 0.04));
-                cursorGlow.addColorStop(1, rgba(tokens.bgMidnight, 0));
-                ctx.fillStyle = cursorGlow;
-                ctx.fillRect(0, 0, width, height);
-            }
-
-            for (let i = 0; i < stars.length; i++) {
-                const star = stars[i];
-
-                if (animating) {
-                    star.age += 1;
-                    star.twinklePhase += star.twinkleSpeed;
-                    star.x += star.vx;
-                    star.y += star.vy;
+                for (let i = 0; i < stars.length; i++) {
+                    const s = stars[i];
+                    s.age += 1;
+                    s.twinklePhase += s.twinkleSpeed;
+                    s.x += s.vx;
+                    s.y += s.vy;
 
                     if (
-                        star.age >= star.lifespan ||
-                        star.x < -SPAWN_BLEED - 12 ||
-                        star.x > width + SPAWN_BLEED + 12 ||
-                        star.y < -SPAWN_BLEED - 12 ||
-                        star.y > height + SPAWN_BLEED + 12
+                        s.age >= s.lifespan ||
+                        s.x < -SPAWN_BLEED - 12 ||
+                        s.x > width + SPAWN_BLEED + 12 ||
+                        s.y < -SPAWN_BLEED - 12 ||
+                        s.y > height + SPAWN_BLEED + 12
                     ) {
                         stars[i] = spawnEmittingStar(width, height, false);
-                        continue;
                     }
                 }
 
-                const drawX = star.x + camera.x * star.depth;
-                const drawY = star.y + camera.y * star.depth;
+                updateAutoReveals();
+            }
 
-                const progress = star.age / star.lifespan;
-                const emissionFade =
-                    progress < 0.18
-                        ? progress / 0.18
-                        : progress > 0.82
-                            ? (1 - progress) / 0.18
-                            : 1;
-
-                const twinkle = 0.68 + 0.32 * Math.sin(star.twinklePhase);
-                const alpha = star.peakAlpha * emissionFade * twinkle;
-
-                const sprite = getStarSprite(
-                    tokens[star.tone],
-                    star.isFourPoint,
-                    star.isFourPoint
-                );
-                const drawSize = SPRITE_SIZE * (star.radius / SPRITE_STAR_RADIUS);
-
-                ctx.globalAlpha = alpha;
+            // ── 1. Base 2D ──
+            if (bgCanvas) {
                 ctx.drawImage(
-                    sprite,
-                    drawX - drawSize / 2,
-                    drawY - drawSize / 2,
-                    drawSize,
-                    drawSize
+                    bgCanvas,
+                    camera.x * BACKGROUND_PAN - bgPadX,
+                    camera.y * BACKGROUND_PAN - bgPadY
+                );
+            } else {
+                ctx.fillStyle = rgba(tokens.bgMidnight, 1);
+                ctx.fillRect(0, 0, width, height);
+            }
+
+            drawEmittingStars(ctx, stars, camera, tokens);
+
+            if (portraitRect && halftoneImage) {
+                ctx.drawImage(
+                    halftoneImage,
+                    portraitRect.x + camera.x * PORTRAIT_DEPTH,
+                    portraitRect.y + camera.y * PORTRAIT_DEPTH,
+                    portraitRect.w,
+                    portraitRect.h
+                );
+            } else if (portraitRect && colorImage) {
+                ctx.drawImage(
+                    colorImage,
+                    portraitRect.x + camera.x * PORTRAIT_DEPTH,
+                    portraitRect.y + camera.y * PORTRAIT_DEPTH,
+                    portraitRect.w,
+                    portraitRect.h
                 );
             }
-            ctx.globalAlpha = 1;
 
-            for (let i = ripples.length - 1; i >= 0; i--) {
-                const ripple = ripples[i];
-
-                if (animating) {
-                    ripple.radius += ripple.speed;
-                    ripple.alpha *= 0.962;
-                }
-
-                if (ripple.radius >= ripple.maxRadius || ripple.alpha <= 0.012) {
-                    ripples.splice(i, 1);
-                    continue;
-                }
-
-                const strokeColor = ripple.isGold
-                    ? tokens.goldPrimary
-                    : tokens.lilacSoft;
-                ctx.beginPath();
-                ctx.arc(ripple.x, ripple.y, ripple.radius, 0, Math.PI * 2);
-                ctx.strokeStyle = rgba(strokeColor, ripple.alpha);
-                ctx.lineWidth = ripple.lineWidth;
-                ctx.stroke();
+            // ── 2. WebGL reveal composite ──
+            if (
+                portraitRect &&
+                !prefersReducedMotion &&
+                glRenderer.render({
+                    portraitRect,
+                    camera,
+                    dpr,
+                    pointer,
+                    autoReveals,
+                    pointerTrail,
+                    now,
+                })
+            ) {
+                ctx.drawImage(glRenderer.canvas, 0, 0, width, height);
             }
 
-            for (let i = cursorStars.length - 1; i >= 0; i--) {
-                const p = cursorStars[i];
-
-                if (animating) {
-                    p.x += p.vx;
-                    p.y += p.vy;
-                    p.vx *= 0.965;
-                    p.vy *= 0.965;
-                    p.rotation += p.rotationSpeed;
-                    p.alpha -= p.decay;
-                }
-
-                if (p.alpha <= 0.015) {
-                    cursorStars.splice(i, 1);
-                    continue;
-                }
-
-                const sprite = getStarSprite(tokens[p.tone], true, false);
-                const drawSize = SPRITE_SIZE * (p.size / SPRITE_STAR_RADIUS);
-
+            // ── 3. Cursor glow ──
+            if (animating && pointer.strength > 0.01 && cursorGlow) {
                 ctx.save();
-                ctx.translate(p.x, p.y);
-                ctx.rotate(p.rotation);
-                ctx.globalAlpha = p.alpha;
-                ctx.drawImage(
-                    sprite,
-                    -drawSize / 2,
-                    -drawSize / 2,
-                    drawSize,
-                    drawSize
-                );
+                ctx.globalAlpha = pointer.strength;
+                fillGradientBounded(ctx, cursorGlow, pointer.x, pointer.y, 145);
                 ctx.restore();
             }
-            ctx.globalAlpha = 1;
+
+            // ── 4. Sparkles ──
+            drawCursorSparkles(ctx, cursorStars, tokens, animating);
         };
 
         const render = () => {
             rafId = 0;
             renderFrame();
-            if (shouldAnimate()) {
-                rafId = requestAnimationFrame(render);
-            }
+            if (shouldAnimate()) rafId = requestAnimationFrame(render);
         };
 
         const syncLoop = () => {
@@ -416,121 +336,126 @@ export function useStarfieldCanvas(
                 cancelAnimationFrame(rafId);
                 rafId = 0;
             }
-            if (prefersReducedMotion && isVisible) {
-                renderFrame();
-            }
+            if (prefersReducedMotion && isVisible) renderFrame();
         };
 
+        // ── Resize ──
         const resize = () => {
             const rect = hero.getBoundingClientRect();
-            width = Math.max(1, rect.width);
-            height = Math.max(1, rect.height);
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const w = Math.max(1, Math.floor(rect.width));
+            const h = Math.max(1, Math.floor(rect.height));
+            const newDpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            const sizeChanged = w !== width || h !== height || newDpr !== dpr;
+            width = w;
+            height = h;
+            dpr = newDpr;
 
             canvas.width = Math.floor(width * dpr);
             canvas.height = Math.floor(height * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-            tokens = readTokens();
-            skyGradient = null;
+            glRenderer.resize(canvas.width, canvas.height);
 
-            const densityCount = Math.min(
-                210,
-                Math.max(90, Math.floor((width * height) / 8000))
-            );
-            stars = Array.from({ length: densityCount }, () =>
-                spawnEmittingStar(width, height, true)
-            );
+            tokens = readSpaceTokens(hero);
+            rebuildCursorGradients();
+
+            if (sizeChanged) {
+                const baked = bakeNebulaBackground(bgCanvas, width, height, dpr, tokens);
+                bgCanvas = baked.canvas;
+                bgPadX = baked.padX;
+                bgPadY = baked.padY;
+
+                portraitRect = computePortraitRect(width, height, halftoneImage, colorImage);
+
+                const densityCount = Math.min(
+                    180,
+                    Math.max(80, Math.floor((width * height) / 9000))
+                );
+                stars = Array.from({ length: densityCount }, () => spawnEmittingStar(width, height, true));
+
+                nextAutoRevealAt = 0;
+            }
 
             syncLoop();
         };
 
-        const emitCursorRippleAndStars = (x: number, y: number) => {
-            ripples.push({
-                x,
-                y,
-                radius: 6,
-                maxRadius: 76 + Math.random() * 38,
-                alpha: 0.48,
-                speed: 1.35 + Math.random() * 0.4,
-                lineWidth: 1.25,
-                isGold: Math.random() > 0.65,
-            });
-            if (ripples.length > 24) ripples.shift();
-
-            const count = 3 + Math.floor(Math.random() * 3);
-            for (let i = 0; i < count; i++) {
-                const angle = Math.random() * Math.PI * 2;
-                const distFromCursor = 8 + Math.random() * 20;
-                const driftSpeed = 0.25 + Math.random() * 0.65;
-                const toneRoll = Math.random();
-
-                cursorStars.push({
-                    x: x + Math.cos(angle) * distFromCursor,
-                    y: y + Math.sin(angle) * distFromCursor,
-                    vx: Math.cos(angle) * driftSpeed,
-                    vy: Math.sin(angle) * driftSpeed - 0.12,
-                    size: 3.2 + Math.random() * 4.4,
-                    rotation: (Math.random() - 0.5) * 0.5,
-                    rotationSpeed: (Math.random() - 0.5) * 0.025,
-                    alpha: 0.92,
-                    decay: 0.014 + Math.random() * 0.011,
-                    tone:
-                        toneRoll > 0.55
-                            ? 'goldPrimary'
-                            : toneRoll > 0.25
-                                ? 'goldHover'
-                                : 'lilacBright',
-                });
-            }
-            if (cursorStars.length > 100) {
-                cursorStars.splice(0, cursorStars.length - 100);
-            }
-        };
-
+        // ── Pointer input ──
         const handlePointerMove = (e: PointerEvent) => {
-            const rect = hero.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
-
-            pointer.x = x;
-            pointer.y = y;
+            pointer.x = e.offsetX;
+            pointer.y = e.offsetY;
 
             if (prefersReducedMotion) return;
+            if (e.pointerType === 'touch') return;
 
-            const normX = (x / width) * 2 - 1;
-            const normY = (y / height) * 2 - 1;
-
+            const normX = (pointer.x / width) * 2 - 1;
+            const normY = (pointer.y / height) * 2 - 1;
             camera.targetX = -normX * MAX_PAN_X;
             camera.targetY = -normY * MAX_PAN_Y;
 
             if (!pointer.active) {
                 pointer.active = true;
-                pointer.lastSpawnX = x;
-                pointer.lastSpawnY = y;
-                emitCursorRippleAndStars(x, y);
+                lastTrailX = pointer.x;
+                lastTrailY = pointer.y;
+                spawnCursorStars(pointer.x, pointer.y, 2);
                 return;
             }
 
-            const moved = Math.hypot(
-                x - pointer.lastSpawnX,
-                y - pointer.lastSpawnY
-            );
-            if (moved >= 22) {
-                pointer.lastSpawnX = x;
-                pointer.lastSpawnY = y;
-                emitCursorRippleAndStars(x, y);
+            const ddx = pointer.x - lastTrailX;
+            const ddy = pointer.y - lastTrailY;
+            if (Math.hypot(ddx, ddy) >= TRAIL_MIN_MOVE) {
+                pushTrailPoint(pointer.x, pointer.y);
+            }
+
+            if (Math.random() > 0.7) {
+                spawnCursorStars(pointer.x, pointer.y, 1);
             }
         };
 
-        const handlePointerLeave = () => {
+        const handlePointerEnd = () => {
             pointer.active = false;
             camera.targetX = 0;
             camera.targetY = 0;
         };
 
         hero.addEventListener('pointermove', handlePointerMove, { passive: true });
-        hero.addEventListener('pointerleave', handlePointerLeave);
+        hero.addEventListener('pointerleave', handlePointerEnd);
+        hero.addEventListener('pointercancel', handlePointerEnd);
+        hero.addEventListener('pointerup', handlePointerEnd);
+
+        // ── Image loading ──
+        let cancelled = false;
+        const loadImage = (src: string): Promise<HTMLImageElement> =>
+            new Promise((resolve, reject) => {
+                const img = new Image();
+                img.decoding = 'async';
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = src;
+            });
+
+        if (imageSrc) {
+            loadImage(imageSrc)
+                .then((img) => {
+                    if (cancelled) return;
+                    colorImage = img;
+                    portraitRect = computePortraitRect(width, height, halftoneImage, colorImage);
+                    glRenderer.setColorImage(img);
+                    if (!shouldAnimate()) renderFrame();
+                })
+                .catch((err) => console.warn('[useStarfieldCanvas] color portrait failed', err));
+        }
+
+        if (halftoneSrc) {
+            loadImage(halftoneSrc)
+                .then((img) => {
+                    if (cancelled) return;
+                    halftoneImage = img;
+                    portraitRect = computePortraitRect(width, height, halftoneImage, colorImage);
+                    if (!shouldAnimate()) renderFrame();
+                })
+                .catch((err) => console.warn('[useStarfieldCanvas] halftone portrait failed', err));
+        }
 
         resize();
 
@@ -554,18 +479,31 @@ export function useStarfieldCanvas(
 
         const handleMotionChange = () => {
             prefersReducedMotion = motionMql.matches;
+            if (prefersReducedMotion) {
+                autoReveals.length = 0;
+                cursorStars.length = 0;
+                pointerTrail.length = 0;
+                pointer.strength = 0;
+            } else {
+                nextAutoRevealAt = 0;
+            }
             syncLoop();
         };
         motionMql.addEventListener('change', handleMotionChange);
 
+        // ── Cleanup ──
         return () => {
+            cancelled = true;
             if (rafId) cancelAnimationFrame(rafId);
             resizeObserver.disconnect();
             intersectionObserver.disconnect();
             document.removeEventListener('visibilitychange', handleVisibilityChange);
             motionMql.removeEventListener('change', handleMotionChange);
             hero.removeEventListener('pointermove', handlePointerMove);
-            hero.removeEventListener('pointerleave', handlePointerLeave);
+            hero.removeEventListener('pointerleave', handlePointerEnd);
+            hero.removeEventListener('pointercancel', handlePointerEnd);
+            hero.removeEventListener('pointerup', handlePointerEnd);
+            glRenderer.dispose();
         };
-    }, [containerRef, canvasRef]);
+    }, [containerRef, canvasRef, imageSrc, halftoneSrc]);
 }
