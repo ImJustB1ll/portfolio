@@ -3,6 +3,7 @@ import defaultHeroImage from '../assets/hero.png';
 import defaultHeroHalftone from '../assets/hero-halftone.avif';
 import { useStarfieldCanvas } from '../hooks/useStarfieldCanvas';
 import '../styles/HeroBanner.css';
+import { useCurtainLift } from '../hooks/useCurtainLift';
 
 interface HeroBannerProps {
     imageSrc?: string;
@@ -19,6 +20,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useStarfieldCanvas(heroRef, canvasRef, imageSrc, halftoneSrc);
+    useCurtainLift(heroRef);
 
     return (
         <section

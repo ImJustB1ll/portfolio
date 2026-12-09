@@ -1,5 +1,7 @@
+import { About } from './components/About';
 import { Header } from './components/Header';
 import { HeroBanner } from './components/HeroBanner';
+import './App.css';
 
 export function App() {
   return (
@@ -11,7 +13,12 @@ export function App() {
       <Header />
 
       <main id="main-content">
-        <HeroBanner />
+        <div className="hero-spacer">
+          <HeroBanner />
+        </div>
+
+        <About />
+
       </main>
     </>
   );

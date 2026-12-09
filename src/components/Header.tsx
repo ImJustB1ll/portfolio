@@ -10,7 +10,7 @@ interface HeaderProps {
     brandLabel?: string;
     brandHref?: string;
     navItems?: NavItem[];
-    heroId?: string;
+    revealAfterId?: string;
 }
 
 const DEFAULT_NAV_ITEMS: NavItem[] = [
@@ -23,34 +23,44 @@ export const Header: React.FC<HeaderProps> = ({
     brandLabel = 'ImJustBill',
     brandHref = '/',
     navItems = DEFAULT_NAV_ITEMS,
-    heroId = 'top',
+    revealAfterId = 'about',
 }) => {
     const [isScrolled, setIsScrolled] = useState(false);
-    const [isPastHero, setIsPastHero] = useState(false);
+    const [isRevealed, setIsRevealed] = useState(false);
     const [activeHref] = useState<string>('');
     const [isMobileOpen, setIsMobileOpen] = useState(false);
     const toggleBtnRef = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
-        const heroEl = document.getElementById(heroId);
+        const sentinel = document.getElementById(revealAfterId);
 
-        // If this page has no hero section, keep the navbar visible immediately
-        if (!heroEl) {
-            setIsPastHero(true);
+        if (!sentinel) {
+            setIsRevealed(true);
             return;
         }
 
-        const observer = new IntersectionObserver(
-            ([entry]) => {
-                setIsPastHero(!entry.isIntersecting);
-            },
-            // Triggers once 85% of the hero has scrolled past the top of the viewport
-            { rootMargin: '-15% 0px 0px 0px', threshold: 0 }
-        );
+        let frame = 0;
 
-        observer.observe(heroEl);
-        return () => observer.disconnect();
-    }, [heroId]);
+        const update = () => {
+            frame = 0;
+            const threshold = window.innerHeight * 0.15;
+            setIsRevealed(sentinel.getBoundingClientRect().top <= threshold);
+        };
+
+        const scheduleUpdate = () => {
+            if (!frame) frame = requestAnimationFrame(update);
+        };
+
+        update();
+        window.addEventListener('scroll', scheduleUpdate, { passive: true });
+        window.addEventListener('resize', scheduleUpdate);
+
+        return () => {
+            if (frame) cancelAnimationFrame(frame);
+            window.removeEventListener('scroll', scheduleUpdate);
+            window.removeEventListener('resize', scheduleUpdate);
+        };
+    }, [revealAfterId]);
 
     useEffect(() => {
         const handleScroll = () => {
@@ -85,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
         setIsMobileOpen(false);
     };
 
-    const isHeaderVisible = isPastHero || isMobileOpen;
+    const isHeaderVisible = isRevealed || isMobileOpen;
 
     return (
         <header

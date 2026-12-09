@@ -14,6 +14,7 @@ body {
   color: var(--lilac-bright);
   font-family: var(--font-sans);
   overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 

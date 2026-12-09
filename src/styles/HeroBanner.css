@@ -1,9 +1,13 @@
 .hero-shell {
-    position: relative;
+    position: fixed;
+    top: 0;
+    left: 0;
     width: 100%;
-    min-height: 100vh;
-    min-height: 100dvh;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 1;
     overflow: hidden;
+    transform: translate3d(0, 0, 0);
     background-color: var(--bg-midnight);
     background-image:
         radial-gradient(circle at 28% 34%, rgba(59, 29, 122, 0.32) 0%, transparent 58%),
