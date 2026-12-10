@@ -2,23 +2,26 @@ import { About } from './components/About';
 import { Header } from './components/Header';
 import { HeroBanner } from './components/HeroBanner';
 import './App.css';
+import { Projects } from './components/Projects';
 
 export function App() {
   return (
     <>
-      <a href="#main-content" className="skip-link">
+      <a href="/" className="skip-link">
         Skip to main content
       </a>
 
       <Header />
 
-      <main id="main-content">
+      <main>
         <div className="hero-spacer">
           <HeroBanner />
         </div>
 
-        <About />
-
+        <div className="stage-wrapper" id="stage">
+          <About />
+          <Projects />
+        </div>
       </main>
     </>
   );

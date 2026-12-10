@@ -15,7 +15,7 @@ interface HeaderProps {
 
 const DEFAULT_NAV_ITEMS: NavItem[] = [
     { label: 'About', href: '#about' },
-    { label: 'Works', href: '#works' },
+    { label: 'Projects', href: '#projects' },
     { label: 'Contact', href: '#contact' },
 ];
 

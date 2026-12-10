@@ -1,24 +1,15 @@
 .about-section {
     position: relative;
-    z-index: 2;
     min-height: 100vh;
     min-height: 100dvh;
     padding: clamp(5rem, 12vh, 9rem) clamp(1.5rem, 5vw, 5rem) clamp(4rem, 10vh, 7rem);
-    transform-origin: center top;
-        /* grows downward */
-        will-change: transform, border-radius;
-        overflow: hidden;
-        /* clip children to the rounded corners */
-        isolation: isolate;
-        border-radius: 0;
+
     background-color: var(--bg-midnight);
     background-image:
         radial-gradient(circle at 12% 18%, rgba(59, 29, 122, 0.24) 0%, transparent 55%),
         radial-gradient(circle at 88% 82%, rgba(124, 58, 237, 0.10) 0%, transparent 50%),
         linear-gradient(to bottom, var(--bg-midnight) 0%, var(--bg-navy-elevated) 100%);
     border-top: 1px solid var(--border-lilac);
-    box-shadow: 0 -40px 80px -20px rgba(7, 9, 19, 0.55);
-    overflow: hidden;
 }
 
 .about-inner {
@@ -212,7 +203,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-
     .about-media,
     .about-content>* {
         opacity: 1;

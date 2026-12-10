@@ -3,3 +3,12 @@
   height: 100dvh;
   position: relative;
 }
+
+.stage-wrapper {
+  position: relative;
+  z-index: 2;
+  background-color: var(--bg-midnight);
+  transform-origin: center top;
+  will-change: transform, border-radius;
+  overflow: hidden;
+}

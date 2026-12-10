@@ -1,14 +1,13 @@
 import { useEffect, type RefObject } from 'react';
 
 // ── Hero ──
-const HERO_SCALE_DIP = 0;        // 0 = truly static; 0.02–0.03 = subtle recede
-const HERO_HIDE_AT = 0.995;      // hide once About fully covers
+const HERO_HIDE_AT = 0.85;
 
-// ── About ──
-const ABOUT_START_SCALE = 0.72;
-const ABOUT_START_RADIUS = 28;
-const ABOUT_DELAY = 0.15;
-const ABOUT_RANGE = 0.85;
+// ── Stage (About + Projects) ──
+const STAGE_START_SCALE = 0.72;
+const STAGE_START_RADIUS = 28;
+const STAGE_DELAY = 0.15;
+const STAGE_RANGE = 0.85;
 
 export function useCurtainLift(heroRef: RefObject<HTMLElement | null>): void {
     useEffect(() => {
@@ -19,7 +18,8 @@ export function useCurtainLift(heroRef: RefObject<HTMLElement | null>): void {
             window.scrollTo(0, 0);
         }
 
-        const about = document.getElementById('about');
+        // Target the new wrapper instead of just About
+        const stage = document.getElementById('stage');
         const motionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
         let prefersReduced = motionMql.matches;
         let frame = 0;
@@ -29,27 +29,29 @@ export function useCurtainLift(heroRef: RefObject<HTMLElement | null>): void {
             const h = window.innerHeight;
             const t = Math.min(Math.max(window.scrollY / h, 0), 1);
 
-            // ── Hero: static backdrop ──
-            if (HERO_SCALE_DIP > 0) {
-                const scale = 1 - t * HERO_SCALE_DIP;
-                hero.style.transform = `scale(${scale.toFixed(4)})`;
+            // ── Hero: Hide completely to prevent flashing ──
+            if (t >= HERO_HIDE_AT) {
+                hero.style.visibility = 'hidden';
+                hero.style.opacity = '0';
+            } else {
+                hero.style.visibility = 'visible';
+                hero.style.opacity = '1';
             }
-            hero.style.visibility = t >= HERO_HIDE_AT ? 'hidden' : 'visible';
 
-            // ── About: grows into the viewport ──
-            if (about) {
+            // ── Stage: Scale everything together ──
+            if (stage) {
                 if (prefersReduced) {
-                    // Reduced motion: About is just a normal section.
-                    // No scale, no rounding, no entrance theatrics.
-                    about.style.removeProperty('transform');
-                    about.style.removeProperty('border-radius');
+                    stage.style.removeProperty('transform');
+                    stage.style.removeProperty('border-radius');
                 } else {
-                    let ap = (t - ABOUT_DELAY) / ABOUT_RANGE;
+                    let ap = (t - STAGE_DELAY) / STAGE_RANGE;
                     ap = Math.min(Math.max(ap, 0), 1);
-                    const aboutScale = ABOUT_START_SCALE + (1 - ABOUT_START_SCALE) * ap;
-                    const radius = ABOUT_START_RADIUS * (1 - ap);
-                    about.style.transform = `scale(${aboutScale.toFixed(4)})`;
-                    about.style.borderRadius = `${radius.toFixed(1)}px`;
+
+                    const stageScale = STAGE_START_SCALE + (1 - STAGE_START_SCALE) * ap;
+                    const radius = STAGE_START_RADIUS * (1 - ap);
+
+                    stage.style.transform = `scale(${stageScale.toFixed(4)})`;
+                    stage.style.borderRadius = `${radius.toFixed(1)}px`;
                 }
             }
         };
@@ -75,9 +77,10 @@ export function useCurtainLift(heroRef: RefObject<HTMLElement | null>): void {
             motionMql.removeEventListener('change', handleMotionChange);
             hero.style.removeProperty('transform');
             hero.style.removeProperty('visibility');
-            if (about) {
-                about.style.removeProperty('transform');
-                about.style.removeProperty('border-radius');
+            hero.style.removeProperty('opacity');
+            if (stage) {
+                stage.style.removeProperty('transform');
+                stage.style.removeProperty('border-radius');
             }
         };
     }, [heroRef]);
