@@ -3,6 +3,7 @@ import { Header } from './components/Header';
 import { HeroBanner } from './components/HeroBanner';
 import './App.css';
 import { Projects } from './components/Projects';
+import { Contacts } from './components/Contacts';
 
 export function App() {
   return (
@@ -22,6 +23,8 @@ export function App() {
           <About />
           <Projects />
         </div>
+
+        <Contacts />
       </main>
     </>
   );
